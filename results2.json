@@ -1,0 +1,152 @@
+{
+  "_README": "EE 513 Project 2. Copy this file into your repository as results2.json and replace every value with your own measurement. Each entry marked [value, uncertainty] is a pair in the units named by the key. Use null for anything you did not measure; do not delete keys, and do not invent an uncertainty you cannot defend. Every PSNR, SSIM and perceptual score must be against the ground truth named in the matching _reference key.",
+  "camera": "iPhone 14 Pro back camera 6.86mm f/1.78",
+  "project1_repository_url": "https://github.com/volam22/EE513-Project-1",
+  "_comment_demosaic": "Ground truth is the 2x2-block quarter-resolution image, re-mosaicked, built from the AVERAGED burst rather than a single frame. A single-frame reference carries sensor noise and will rank MHC below bilinear, which is backwards. See the project page.",
+  "demosaic_reference": "2x2-block quarter-resolution RGB from each 16-frame Bayer-safe averaged RAW burst, then re-mosaicked to BGGR",
+  "demosaic_reference_frames_averaged": 16,
+  "n_demosaic_test_images": 3,
+  "demosaic_psnr_bilinear_db": [
+    54.100114085964464,
+    8.694957670914418
+  ],
+  "demosaic_psnr_mhc_db": [
+    55.20378218835177,
+    8.688504040861005
+  ],
+  "demosaic_ssim_bilinear": [
+    0.9991070557925606,
+    0.0009581584499173867
+  ],
+  "demosaic_ssim_mhc": [
+    0.9988836073756406,
+    0.00133355983062876
+  ],
+  "_comment_ablation": "Cost in PSNR of moving or removing each stage, against the correct pipeline. Positive means the correct order is better. At least three stages.",
+  "ablation_stage_1_name": "Lens-shading correction",
+  "ablation_stage_1_change": "Removed",
+  "ablation_stage_1_psnr_cost_db": [
+    16.935055741880383,
+    0.03322765367563199
+  ],
+  "ablation_stage_2_name": "Bilateral denoising",
+  "ablation_stage_2_change": "Removed",
+  "ablation_stage_2_psnr_cost_db": [
+    3.2024553256523527,
+    0.014755164479418876
+  ],
+  "ablation_stage_3_name": "Color correction matrix",
+  "ablation_stage_3_change": "Removed; identity matrix used",
+  "ablation_stage_3_psnr_cost_db": [
+    14.718695629287458,
+    0.03404141634627469
+  ],
+  "_comment_denoise": "Ground truth is the averaged burst. Report the residual noise you estimate is left in it.",
+  "denoise_reference": "mean of 16 aligned frames of a static scene",
+  "denoise_ground_truth_frames_averaged": 16,
+  "denoise_reference_residual_noise_dn": [
+    1.7556161937009371,
+    0.03583441480174228
+  ],
+  "denoise_test_iso": 160,
+  "n_denoise_test_pairs": 8,
+  "denoise_psnr_noisy_db": [
+    57.748067006923094,
+    0.04638484162082541
+  ],
+  "denoise_classical_method": "Gaussian blur, sigma = 0.8 packed pixels",
+  "denoise_psnr_classical_db": [
+    64.8034141456973,
+    0.114965781250689
+  ],
+  "denoise_ssim_classical": [
+    0.99950924829788,
+    1.1264829164165462e-05
+  ],
+  "denoise_psnr_learned_db": [
+    64.210426058968,
+    0.05714488211778527
+  ],
+  "denoise_ssim_learned": [
+    0.9994787725907557,
+    8.475528202357945e-06
+  ],
+  "perceptual_metric_name": "GMSD on Bayer-block luminance (lower is better)",
+  "perceptual_classical": [
+    0.00017741639654117686,
+    2.380283817284224e-05
+  ],
+  "perceptual_learned": [
+    9.834095552836617e-05,
+    1.0328468591426473e-05
+  ],
+  "_comment_model": "The learned stage itself.",
+  "learned_model_architecture": "Six-layer 3x3 residual CNN, 4 input and output Bayer channels, 32 hidden channels, 13x13 receptive field",
+  "learned_model_parameters": 39332,
+  "training_pairs_source": "Synthetic Poisson-Gaussian noisy-clean RAW patch pairs from Capture 1's registered 16-frame average; empirical ISO 160 camera noise calibration",
+  "n_training_pairs": 6400,
+  "training_noise_levels_iso": [
+    160
+  ],
+  "training_loss": "MSE, with RAW values scaled by 32",
+  "conversion_gain_used_dn_per_e": [
+    0.5901890504636744,
+    0.031126767666262104
+  ],
+  "read_noise_used_e": [
+    2.473986795373866,
+    1.3344922013558715
+  ],
+  "_comment_latency": "Mean over repeated runs with a spread, first run discarded.",
+  "export_format": "ONNX",
+  "latency_image_size_px": [
+    4032,
+    3024
+  ],
+  "latency_learned_stage_cpu_ms": [
+    1059.936099965125,
+    71.88839949974397
+  ],
+  "latency_learned_stage_gpu_ms": [
+    null,
+    null
+  ],
+  "gpu_device": null,
+  "latency_full_pipeline_ms": [
+    2032.6829997822642,
+    151.06058885851598
+  ],
+  "slowest_stage_name": "MHC demosaicing",
+  "slowest_stage_fraction": [
+    0.33794541057428373,
+    0.024827234486550574
+  ],
+  "_comment_detector": "Three pipelines, same scenes, one fixed confidence threshold. None of these is ground truth; say in the report what you used as reference.",
+  "detector_model": "YOLO11n ONNX",
+  "detector_confidence_threshold": 0.25,
+  "n_detector_scenes": 13,
+  "detections_phone_isp": 50,
+  "detections_my_isp": 41,
+  "detections_raw_minimal": 44,
+  "detector_mean_confidence_phone_isp": [
+    0.5361929566241227,
+    0.13689999482259718
+  ],
+  "detector_mean_confidence_my_isp": [
+    0.6048108988160651,
+    0.11740226456207031
+  ],
+  "detector_mean_confidence_raw_minimal": [
+    0.5936587494917405,
+    0.16407048300917468
+  ],
+  "detector_agreement_my_isp_vs_phone": [
+    0.6952568798722645,
+    0.3288832078409047
+  ],
+  "detector_agreement_raw_minimal_vs_phone": [
+    0.7162017469709776,
+    0.26290306225079135
+  ],
+  "detector_agreement_definition": "Mean per-scene one-to-one class-aware detection F1 versus phone ISP, using normalized bounding boxes and IoU >= 0.5. Uncertainty is sample SD across scenes. The phone is a comparator, not ground truth. Images are approximately aligned separate captures."
+}
