@@ -1,0 +1,8 @@
+numpy
+scipy
+opencv-python
+rawpy
+Pillow
+pillow-heif
+onnxruntime
+torch
