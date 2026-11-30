@@ -7,7 +7,7 @@
 
 For this project, I used RAW photos from my iPhone 14 Pro to build an image signal processor (ISP) in Python. I also trained a small convolutional neural network (CNN) to reduce noise in RAW images and exported the model to ONNX. In the last part, I ran object detection on my processed images and compared the results with photos from the iPhone Camera app.
 
-My measured results are in [`results2.json`](results2.json). The final report, notebook, and files needed to reproduce the main experiments will be added as I finish organizing them.
+My measured results are in [`results2.json`](results2.json). I included the cleaned notebook, saved models, calibration files, and a compact RAW dataset for reproducing representative parts of the project. The reproduction script does not regenerate every result in the full report.
 
 ## Acquisition protocol
 
@@ -16,7 +16,7 @@ I used **RawCam** to take genuine Bayer RAW photos in DNG format. For Capture 3,
 | Capture | Data | Purpose |
 |---|---|---|
 | **1: Static RAW bursts** | Three groups of 16 DNG frames at ISO 160, with shutter speeds of 1/50 s, 1/200 s, and 1/803 s | Measure noise, average RAW frames, and train and test the denoiser |
-| **2: Fine detail** | `IMG_5580.DNG`, a BGGR RAW photo of textbook spines and small lettering | Compare bilinear and Malvar-He-Cutler demosaicing on fine details |
+| **2: Fine detail** | A BGGR RAW photo of textbook spines and small lettering at ISO 64, 1/50 s shutter speed | Compare bilinear and Malvar-He-Cutler demosaicing on fine details |
 | **3: Matched scenes** | 13 RawCam DNG and iPhone HEIC pairs | Compare image processing and YOLO11n object detection |
 
 *Table 1. Summary of the three Project 2 capture sets.*
@@ -25,7 +25,7 @@ The DNG images have a sensor resolution of **4032 x 3024** and use the **BGGR** 
 
 ### Data and repository size
 
-I am keeping the complete capture sets on my computer instead of uploading every RAW frame to GitHub. Git saves the history of large files, so deleting them later would not make the repository small again. To follow the project instructions, I plan to include one full-resolution DNG and a `.npy` file containing all **16 original 512 x 512 RAW crops** from one burst. That should be enough to demonstrate alignment, averaging, and training without uploading the entire dataset. I will also describe how I captured the images so someone else can repeat the process.
+I am keeping the complete capture sets on my computer instead of uploading every RAW frame to GitHub. Git saves the history of large files, so deleting them later would not make the repository small again. I included one full-resolution DNG, one separately captured iPhone HEIC, and a `.npy` file containing **16 original 512 x 512 RAW crops** from one burst. These let someone demonstrate alignment, averaging, denoising, and one object-detection comparison without downloading every capture. The full three-exposure burst collection and all 13 scene pairs are not included.
 
 ## Part A: Classical ISP
 
@@ -60,12 +60,58 @@ For object detection, I used the same pretrained **YOLO11n ONNX** model with a c
 
 ## Reproduction and files
 
-- [`results2.json`](results2.json): My measured results in the professor's required format.
-- `EE513_Project2.ipynb`: The cleaned notebook will be added after I finish checking it.
-- `Project2_Report.pdf`: The final report will include methods, figures, results, and problems I ran into.
-- Example RAW data and ONNX models: I will add a small set of files needed to reproduce the main experiments.
+This repository has a **compact, one-command example** that works from the checked-out project folder. It uses one included 16-frame RAW crop burst and one included Capture 3 RAW/HEIC pair. The full experimental notebook is included for review, but some original notebook cells use absolute paths to my local capture folders; it is not intended as the one-command entry point.
 
-I am still preparing and checking the compact dataset and reproduction instructions. The repository is not yet a complete one-command reproduction package.
+### Set up (Windows PowerShell)
+
+Use a 64-bit Python installation and create a clean environment:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+### Run the included reproduction example
+
+```powershell
+.\.venv\Scripts\python.exe reproduce.py --train-steps 0
+```
+
+The command reads only the included `models/` and `repro_data/` files and writes these files to `reproduction_outputs/`:
+
+- `capture1_averaged_interior.npy`: registered 16-frame average of the common 448 x 448 Bayer crop
+- `capture1_averaged_preview.png`: viewable RAW-mosaic preview
+- `capture1_cnn_mosaic_preview.png`: saved FP32 CNN applied to a RAW mosaic crop
+- `capture3_isp.png`: full-resolution RGB image from the classical ISP
+- `reproduction_summary.json`: burst shifts, NCC checks, demo PSNR values, and YOLO11n detections for one pair
+
+The script should end with `PASS: Wrote reproduction files to ...`. The output directory is excluded from Git so the files can be regenerated.
+
+For a short *new* CPU training demonstration, run:
+
+```powershell
+.\.venv\Scripts\python.exe reproduce.py --train-steps 20
+```
+
+The optional `--train-steps 800` setting trains a new demonstration CNN on the included crop; it **does not reproduce the original selected step-680 model, training/validation split, or the full experimental statistics**.
+
+### Main files
+
+| File or directory | Contents |
+|---|---|
+| [`EE513_Project2_Notebook.ipynb`](EE513_Project2_Notebook.ipynb) | Detailed experimental notebook with original analyses and figures; some cells need the full local capture data |
+| [`results2.json`](results2.json) | Required results template populated from the complete experiments, with uncertainty values |
+| [`reproduce.py`](reproduce.py) | Portable reproduction entry point for a sample burst and one scene pair |
+| [`requirements.txt`](requirements.txt) | Python dependencies |
+| `models/` | CNN PyTorch checkpoint, FP32 and INT8 ONNX denoisers, YOLO11n ONNX, and ISP settings |
+| `repro_data/` | Camera calibration, one sample burst, one RawCam DNG, and one iPhone HEIC |
+
+The final technical report and decisions/verification statement are submitted as the Canvas PDF, not included as a required file in this repository.
+
+### Scope and limitations
+
+The included reproduction command confirms that the saved models and calibration files can process a representative real RAW scene and one burst. It **does not regenerate** the three-exposure demosaicing aggregate, eight synthetic-noise trials, full training experiment, full latency distribution, or 13-scene object-detection summary in `results2.json`. The original inputs for those complete experiments are not all included. The displayed demo PSNR compares a burst frame with an average containing that frame, so it is **not** the held-out real RAW PSNR reported in the technical report.
 
 ## Problems and lessons learned
 
