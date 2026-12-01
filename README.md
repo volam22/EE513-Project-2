@@ -60,7 +60,7 @@ For object detection, I used the same pretrained **YOLO11n ONNX** model with a c
 
 ## Reproduction and files
 
-This repository has a **compact, one-command example** that works from the checked-out project folder. It uses one included 16-frame RAW crop burst and one included Capture 3 RAW/HEIC pair. The full experimental notebook is included for review, but some original notebook cells use absolute paths to my local capture folders; it is not intended as the one-command entry point.
+This repository has a compact, one-command example that works from the checked-out project folder. It uses one included 16-frame RAW crop burst and one included Capture 3 RAW/HEIC pair. The full experimental notebook is included for review, but some original notebook cells use absolute paths to my local capture folders; it is not intended as the one-command entry point.
 
 ### Set up (Windows PowerShell)
 
