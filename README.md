@@ -15,9 +15,9 @@ I used **RawCam** to take genuine Bayer RAW photos in DNG format. For Capture 3,
 
 | Capture | Data | Purpose |
 |---|---|---|
-| **1: Static RAW bursts** | Three groups of 16 DNG frames at ISO 160, with shutter speeds of 1/50 s, 1/200 s, and 1/803 s | Measure noise, average RAW frames, and train and test the denoiser |
-| **2: Fine detail** | A BGGR RAW photo of textbook spines and small lettering at ISO 64, 1/50 s shutter speed | Compare bilinear and Malvar-He-Cutler demosaicing on fine details |
-| **3: Matched scenes** | 13 RawCam DNG and iPhone HEIC pairs | Compare image processing and YOLO11n object detection |
+| **1. Static RAW bursts** | Three groups of 16 DNG frames at ISO 160, with shutter speeds of 1/50 s, 1/200 s, and 1/803 s | Measure noise, average RAW frames, and train and test the denoiser |
+| **2. Fine detail** | A BGGR RAW photo of textbook spines and small lettering at ISO 64, 1/50 s shutter speed | Compare bilinear and Malvar-He-Cutler demosaicing on fine details |
+| **3. Matched scenes** | 13 RawCam DNG and iPhone HEIC pairs | Compare image processing and YOLO11n object detection |
 
 *Table 1. Summary of the three Project 2 capture sets.*
 
