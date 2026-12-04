@@ -23,6 +23,7 @@ import rawpy
 from PIL import Image, ImageCms, ImageOps
 from pillow_heif import register_heif_opener
 from scipy.ndimage import convolve
+from isp_core import pack_bggr, unpack_bggr, normalized_mosaic, mhc_bggr
 
 BLACK = 528.0
 WHITE = 3582.0
@@ -49,27 +50,10 @@ K_D = np.array([
 ], dtype=np.float32) / 8.0
 
 
-def pack_bggr(mosaic):
-    assert mosaic.ndim == 2 and all(n % 2 == 0 for n in mosaic.shape)
-    return np.stack([
-        mosaic[0::2, 0::2], mosaic[0::2, 1::2],
-        mosaic[1::2, 0::2], mosaic[1::2, 1::2]
-    ], axis=-1)
 
 
-def unpack_bggr(packed):
-    h, w, channels = packed.shape
-    assert channels == 4
-    mosaic = np.empty((2 * h, 2 * w), dtype=packed.dtype)
-    mosaic[0::2, 0::2] = packed[..., 0]
-    mosaic[0::2, 1::2] = packed[..., 1]
-    mosaic[1::2, 0::2] = packed[..., 2]
-    mosaic[1::2, 1::2] = packed[..., 3]
-    return mosaic
 
 
-def normalized_mosaic(raw_dn):
-    return np.clip((raw_dn.astype(np.float32) - BLACK) / SPAN, 0.0, 1.0)
 
 
 def estimate_shift(reference, current):
@@ -208,26 +192,6 @@ def demonstrate_training(average_dn, steps):
     return {"training_demo_steps": steps, "last_normalized_mse": last_loss}
 
 
-def mhc_bggr(mosaic):
-    h, w = mosaic.shape
-    rgb = np.empty((h, w, 3), dtype=np.float32)
-    rgb[1::2, 1::2, 0] = mosaic[1::2, 1::2]
-    rgb[0::2, 1::2, 1] = mosaic[0::2, 1::2]
-    rgb[1::2, 0::2, 1] = mosaic[1::2, 0::2]
-    rgb[0::2, 0::2, 2] = mosaic[0::2, 0::2]
-    estimate = convolve(mosaic, K_G, mode="mirror")
-    rgb[0::2, 0::2, 1] = estimate[0::2, 0::2]
-    rgb[1::2, 1::2, 1] = estimate[1::2, 1::2]
-    estimate = convolve(mosaic, K_H, mode="mirror")
-    rgb[1::2, 0::2, 0] = estimate[1::2, 0::2]
-    rgb[0::2, 1::2, 2] = estimate[0::2, 1::2]
-    estimate = convolve(mosaic, K_V, mode="mirror")
-    rgb[0::2, 1::2, 0] = estimate[0::2, 1::2]
-    rgb[1::2, 0::2, 2] = estimate[1::2, 0::2]
-    estimate = convolve(mosaic, K_D, mode="mirror")
-    rgb[0::2, 0::2, 0] = estimate[0::2, 0::2]
-    rgb[1::2, 1::2, 2] = estimate[1::2, 1::2]
-    return rgb
 
 
 def render_isp(root, out_dir):

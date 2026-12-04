@@ -6,3 +6,4 @@ Pillow
 pillow-heif
 onnxruntime
 torch
+pytest>=8.0,<10.0
