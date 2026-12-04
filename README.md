@@ -1,70 +1,80 @@
 # EE 513 Project 2: An Image Signal Processor From Raw
 
 **Portland State University | EE 513: Image Processing**  
-**Camera:** iPhone 14 Pro, 6.86 mm f/1.78 main camera
+**Camera:** iPhone 14 Pro, 6.86 mm f/1.78 main camera  
+**GitHub repository:** https://github.com/volam22/EE513-Project-2
 
 ## Overview
 
-For this project, I used RAW photos from my iPhone 14 Pro to build an image signal processor (ISP) in Python. I also trained a small convolutional neural network (CNN) to reduce noise in RAW images and exported the model to ONNX. In the last part, I ran object detection on my processed images and compared the results with photos from the iPhone Camera app.
+For this project, I used RAW photos from my iPhone 14 Pro to build a classical image signal processor (ISP) in Python. I also trained a convolutional neural network (CNN) to reduce noise in RAW images, exported the trained model to ONNX, and compared object detection results on my processed images and photos from the iPhone Camera app.
 
-My measured results are in [`results2.json`](results2.json). I included the cleaned notebook, saved models, calibration files, and a compact RAW dataset for reproducing representative parts of the project. The reproduction script does not regenerate every result in the full report.
+My measured results are in [`results2.json`](results2.json). I included my experimental notebook, saved models, calibration files, and a compact set of sample data so someone else can run a representative part of the project. I also separated core functions into [`isp_core.py`](isp_core.py) and added three standalone tests in [`test_isp_core.py`](test_isp_core.py), which can run without opening the notebook.
+
+**Important:** The standalone reproduction example does not regenerate every measurement in the report. I describe the differences in [Scope and limitations](#scope-and-limitations).
 
 ## Acquisition protocol
 
-I used **RawCam** to take genuine Bayer RAW photos in DNG format. For Capture 3, I took a RAW photo in RawCam, switched to the regular iPhone Camera app, and took a processed HEIC photo of the same scene. I tried to keep the phone in the same position while switching apps. These are two separate photos, not RAW and HEIC outputs from the same exposure.
+I used **RawCam** to capture genuine Bayer RAW photos in DNG format. For Capture 3, I took a RAW photo in RawCam, switched to the regular iPhone Camera app, and took a processed HEIC photo of the same scene. I tried to keep the phone in the same position when switching apps. The RAW and HEIC files are separate exposures, not two files from the same capture.
 
 | Capture | Data | Purpose |
 |---|---|---|
-| **1. Static RAW bursts** | Three groups of 16 DNG frames at ISO 160, with shutter speeds of 1/50 s, 1/200 s, and 1/803 s | Measure noise, average RAW frames, and train and test the denoiser |
-| **2. Fine detail** | A BGGR RAW photo of textbook spines and small lettering at ISO 64, 1/50 s shutter speed | Compare bilinear and Malvar-He-Cutler demosaicing on fine details |
-| **3. Matched scenes** | 13 RawCam DNG and iPhone HEIC pairs | Compare image processing and YOLO11n object detection |
+| **1. Static RAW bursts** | Three groups of 16 DNG frames at ISO 160, using shutter speeds of 1/50 s, 1/200 s, and 1/803 s | Measure noise, align and average RAW frames, and evaluate RAW denoising |
+| **2. Fine detail** | `IMG_5580.DNG`, showing textbook spines and small lettering, at ISO 64 and 1/60 s | Visually inspect bilinear and MHC demosaicing on fine details |
+| **3. Matched scenes** | 13 RawCam DNG and iPhone HEIC image pairs | Compare ISP rendering and YOLO11n object detection |
 
-*Table 1. Summary of the three Project 2 capture sets.*
+*Table 1. Summary of the three capture sets I used in Project 2.*
 
-The DNG images have a sensor resolution of **4032 x 3024** and use the **BGGR** Bayer pattern. I used a black level of **528 DN** and a measured saturation level of **3582 DN**. The DNG metadata lists a white level of 4095 DN, but I used the measured value for processing. The exact EXIF `LensModel` is `iPhone 14 Pro back camera 6.86mm f/1.78`.
+The RAW sensor dimensions are **4032 × 3024**, and the Bayer pattern is **BGGR**. I used a black level of **528 DN** and a measured saturation level of **3582 DN**. The DNG metadata lists a white level of 4095 DN, but I used my measured saturation value for processing. The exact EXIF `LensModel` is `iPhone 14 Pro back camera 6.86mm f/1.78`.
 
 ### Data and repository size
 
-I am keeping the complete capture sets on my computer instead of uploading every RAW frame to GitHub. Git saves the history of large files, so deleting them later would not make the repository small again. I included one full-resolution DNG, one separately captured iPhone HEIC, and a `.npy` file containing **16 original 512 x 512 RAW crops** from one burst. These let someone demonstrate alignment, averaging, denoising, and one object-detection comparison without downloading every capture. The full three-exposure burst collection and all 13 scene pairs are not included.
+I kept the complete capture sets on my computer instead of uploading every RAW file to GitHub. The repository contains one full-resolution DNG, a separately captured iPhone HEIC, and a `.npy` file holding **16 original 512 × 512 Bayer RAW crops** from one burst. These files are enough to demonstrate alignment, averaging, CNN inference, the classical ISP, and one object-detection comparison.
+
+The complete three-exposure burst collection and all 13 scene pairs are **not** included in the repository. I kept the sample smaller so someone can clone and run it without downloading all my original captures.
 
 ## Part A: Classical ISP
 
-I built an ISP that starts with black-level subtraction and lens-shading correction, then handles defective pixels, white balance, and normalization. After that, I used **Malvar-He-Cutler (MHC)** demosaicing, bilateral denoising, a color correction matrix (CCM), and luminance-based Reinhard tone mapping to produce an RGB image. I tested sharpening but left it off in the final settings.
+I built my ISP using black-level subtraction, lens-shading correction, defective-pixel correction, white balance, and normalization. I then applied **Malvar–He–Cutler (MHC)** demosaicing, bilateral denoising, a color correction matrix (CCM), exposure adjustment, and luminance-based Reinhard tone mapping to produce an RGB image. I tested sharpening but disabled it in the final configuration.
 
-For the demosaicing comparison, I averaged 16 RAW frames at each of three shutter speeds. I converted each averaged Bayer image into a quarter-resolution RGB reference and re-mosaicked it before comparing bilinear and MHC. The average PSNR was **55.20 dB for MHC** and **54.10 dB for bilinear**. All three references came from the same car scene, so this test shows how the methods behaved at different exposures, not on three different scenes.
+For my demosaicing evaluation, I averaged 16 aligned RAW frames at each of the three shutter speeds. I created a quarter-resolution RGB reference from each averaged Bayer image, re-mosaicked it, and then compared bilinear and MHC. The average PSNR was **55.20 dB for MHC** and **54.10 dB for bilinear**, an improvement of approximately **1.10 dB**. All three burst references came from the same model-car scene at different exposures, rather than three independent scenes.
 
-I also removed lens-shading correction, denoising, and the CCM one at a time to see how much each stage changed the result. For these tests, I compared against the image made by my selected ISP. The PSNR differences therefore show how much the output changed from that version, not how accurate its colors are compared with a measured color reference.
+I also removed lens-shading correction, bilateral denoising, and the CCM one at a time. The measured PSNR costs relative to the output of my selected ISP were approximately **16.94 dB**, **3.20 dB**, and **14.72 dB**, respectively. Because my reference was the selected ISP rendering, these differences measure departure from that rendering, not independently measured color accuracy.
 
 ## Part B: Learned RAW denoising
 
-I trained a six-layer residual CNN with **39,332 parameters** using four-channel packed BGGR RAW data. I generated noisy training patches with a Poisson-Gaussian model fitted from my ISO 160 captures. The selected model came from **800 training steps**, with batch size 8 and RAW scaling by 32. The **6,400 training-pair presentations** are repeated synthetic patches, not 6,400 different photographs.
+I trained a six-layer residual CNN with **39,332 trainable parameters** using four-channel packed BGGR RAW data. I generated synthetic noisy training inputs with a Poisson–Gaussian model estimated from my ISO 160 RAW bursts. I trained for **800 steps** with a batch size of 8, used a RAW scaling factor of 32, and selected my checkpoint at step 680 based on validation PSNR. The 6,400 training-patch presentations were repeated synthetic patches, **not** 6,400 different photographs.
 
-I compared the CNN with Gaussian filtering on eight new noise realizations of the held-out test region. Gaussian filtering had a higher average PSNR (**64.80 dB**) than the CNN (**64.21 dB**). However, the CNN had the lower GMSD score, which indicates less gradient distortion by that measure. I also tested both methods on a real RAW frame using an approximate 15-frame reference. These tests do not prove that the model will perform the same way on different scenes or ISO settings.
+I compared Gaussian filtering with my trained CNN on eight independent synthetic-noise realizations of a held-out image region. Gaussian filtering achieved a higher mean PSNR (**64.80 dB**) than the CNN (**64.21 dB**), while the CNN achieved a lower GMSD score. On one actual RAW frame compared with an approximate 15-frame leave-one-out reference, Gaussian filtering achieved **63.30 dB** and the CNN **62.04 dB**. These results do not establish performance on unrelated scenes or other ISO settings.
 
-## Part C: ONNX and object detection
+## Part C: ONNX deployment and object detection
 
-I exported my trained CNN to **ONNX** and checked that its outputs matched PyTorch. I also tested 8-bit quantization. The quantized model was smaller, but its PSNR dropped, and it ran slower than the original model on my CPU.
+I exported my trained CNN from PyTorch to **ONNX** and checked that its numerical output closely matched the PyTorch version. I also evaluated INT8 quantization. INT8 reduced model size, but it reduced PSNR and increased inference time on my CPU, so I kept the FP32 model.
 
-All the timing tests were performed on an **AMD Ryzen 3 3100 4-Core Processor** using ONNX Runtime's `CPUExecutionProvider`. I did not run a GPU benchmark.
+I measured latency on an **AMD Ryzen 3 3100 4-Core Processor** using ONNX Runtime's `CPUExecutionProvider`. I did not benchmark a GPU.
 
-| Measurement | Mean +/- sample SD |
+| Measurement | Mean ± sample SD |
 |---|---:|
-| Learned ONNX RAW denoiser, packed input of 1512 x 2016 x 4 | **1059.94 +/- 71.89 ms** |
-| Full classical ISP on 4032 x 3024 RAW | **2032.68 +/- 151.06 ms** |
+| Learned ONNX RAW denoiser, 1512 × 2016 × 4 packed input | **1059.94 ± 71.89 ms** |
+| Full classical ISP, 4032 × 3024 Bayer RAW | **2032.68 ± 151.06 ms** |
 
-*Table 2. CPU inference time for the learned denoiser and processing time for the classical ISP.*
+*Table 2. Separate CPU inference and classical ISP processing measurements.*
 
-These are **separate timing tests**. The full classical ISP measurement does not include the CNN. In the classical pipeline, MHC demosaicing was the slowest stage and took about **33.79%** of the total processing time.
+The full classical ISP timing does **not** include CNN inference. MHC demosaicing was the slowest classical ISP stage, contributing approximately **33.79%** of its processing time.
 
-For object detection, I used the same pretrained **YOLO11n ONNX** model with a confidence threshold of **0.25** on all 13 scene pairs. I compared three image versions: a RAW-minimal pipeline, my full ISP, and the iPhone HEIC images. The detector found **44**, **41**, and **50** objects in total, respectively. Compared with the iPhone detections, the average class-aware spatial F1 was **0.716** for RAW-minimal and **0.695** for my full ISP. These scores measure agreement with the iPhone results, not actual detection accuracy, because I did not manually label ground-truth objects.
+For object detection, I used the same pretrained **YOLO11n ONNX** model on 13 scene pairs, with a confidence threshold of **0.25**. The RAW-minimal pipeline produced **44** detections, my full ISP **41**, and the iPhone Camera images **50**. Compared with detections in the iPhone images, mean class-aware spatial F1 was **0.716** for RAW-minimal and **0.695** for my full ISP. These are agreement measurements against iPhone detections, **not ground-truth detection accuracy**.
 
-## Reproduction and files
+## Reproduction and independent tests
 
-This repository has a compact, one-command example that works from the checked-out project folder. It uses one included 16-frame RAW crop burst and one included Capture 3 RAW/HEIC pair. The full experimental notebook is included for review, but some original notebook cells use absolute paths to my local capture folders; it is not intended as the one-command entry point.
+I provide two ways to check this project without running the full Jupyter Notebook:
 
-### Set up (Windows PowerShell)
+1. **Standalone unit tests:** Verify selected core algorithms on small, controlled arrays.
+2. **Reproduction script:** Run a compact RAW-processing example using the sample captures and saved models in this repository.
 
-Use a 64-bit Python installation and create a clean environment:
+I tested both on Windows using **Python 3.10.22** in my `ee513_test` Conda environment. The three standalone tests passed, and the full reproduction command completed successfully after I extracted the shared functions.
+
+### Set up on Windows (PowerShell)
+
+I recommend a 64-bit Python 3.10 environment. From the cloned repository folder, run:
 
 ```powershell
 python -m venv .venv
@@ -72,54 +82,92 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
+`pytest` is included in `requirements.txt` so the standalone tests can be run after installing the project dependencies.
+
+### Run the three standalone unit tests
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v test_isp_core.py
+```
+
+The tests are located in [`test_isp_core.py`](test_isp_core.py). They import the actual functions from [`isp_core.py`](isp_core.py) rather than reimplementing them in the test file.
+
+| Test | What I verify |
+|---|---|
+| `test_bggr_pack_unpack_round_trip` | Packing a Bayer mosaic into four BGGR channels and unpacking it preserves the original pixel values |
+| `test_normalized_mosaic_black_white_and_clipping` | Black level maps to zero, measured saturation maps to one, and values outside that range are clipped |
+| `test_mhc_preserves_measured_bggr_sensor_samples` | MHC demosaicing leaves the R, G, and B sensor samples measured at their Bayer sites unchanged |
+
+On my Windows 10 computer, I ran:
+
+```text
+python -m pytest -v test_isp_core.py
+3 passed in 0.87s
+```
+
+These are focused unit tests of specific properties. They do not replace all the numerical evaluations and visual checks in the notebook and report.
+
 ### Run the included reproduction example
 
 ```powershell
 .\.venv\Scripts\python.exe reproduce.py --train-steps 0
 ```
 
-The command reads only the included `models/` and `repro_data/` files and writes these files to `reproduction_outputs/`:
+I use `--train-steps 0` to load my saved CNN ONNX model instead of retraining it. The command reads the included files in `models/` and `repro_data/` and writes the following files to `reproduction_outputs/`:
 
-- `capture1_averaged_interior.npy`: registered 16-frame average of the common 448 x 448 Bayer crop
-- `capture1_averaged_preview.png`: viewable RAW-mosaic preview
-- `capture1_cnn_mosaic_preview.png`: saved FP32 CNN applied to a RAW mosaic crop
-- `capture3_isp.png`: full-resolution RGB image from the classical ISP
-- `reproduction_summary.json`: burst shifts, NCC checks, demo PSNR values, and YOLO11n detections for one pair
+- `capture1_averaged_interior.npy`: aligned average of the common 448 × 448 Bayer region from 16 original cropped RAW frames
+- `capture1_averaged_preview.png`: displayable preview of the averaged RAW mosaic
+- `capture1_cnn_mosaic_preview.png`: CNN-denoised RAW mosaic preview
+- `capture3_isp.png`: full-resolution RGB output of my classical ISP
+- `reproduction_summary.json`: alignment measurements, demonstration PSNR values, and YOLO11n detections for the included scene pair
 
-The script should end with `PASS: Wrote reproduction files to ...`. The output directory is excluded from Git so the files can be regenerated.
+The script should finish with `PASS: Wrote reproduction files to ...`. I exclude `reproduction_outputs/` from Git because the outputs can be generated again.
 
-For a short *new* CPU training demonstration, run:
+After extracting the core functions into `isp_core.py`, I ran `python reproduce.py --train-steps 0` again and verified that it still completed successfully. It aligned the included 16-frame burst with a minimum NCC of **0.998691**, corrected **8** known defect pixels in the classical ISP, and reported **3** YOLO11n detections for my ISP image and **4** for the separately captured iPhone image in the sample pair.
+
+### Optional demonstration training
+
+To train a *new* small demonstration CNN on the included crop, run:
 
 ```powershell
 .\.venv\Scripts\python.exe reproduce.py --train-steps 20
 ```
 
-The optional `--train-steps 800` setting trains a new demonstration CNN on the included crop; it **does not reproduce the original selected step-680 model, training/validation split, or the full experimental statistics**.
+The optional `--train-steps 800` setting trains a new demonstration model on the included crop. It does **not** regenerate the original step-680 checkpoint, its training/validation split, or all reported training statistics.
 
-### Main files
+### Main repository files
 
-| File or directory | Contents |
+| File or directory | What I included |
 |---|---|
-| [`EE513_Project2_Notebook.ipynb`](EE513_Project2_Notebook.ipynb) | Detailed experimental notebook with original analyses and figures; some cells need the full local capture data |
-| [`results2.json`](results2.json) | Required results template populated from the complete experiments, with uncertainty values |
-| [`reproduce.py`](reproduce.py) | Portable reproduction entry point for a sample burst and one scene pair |
-| [`requirements.txt`](requirements.txt) | Python dependencies |
-| `models/` | CNN PyTorch checkpoint, FP32 and INT8 ONNX denoisers, YOLO11n ONNX, and ISP settings |
-| `repro_data/` | Camera calibration, one sample burst, one RawCam DNG, and one iPhone HEIC |
+| [`EE513_Project2_Notebook.ipynb`](EE513_Project2_Notebook.ipynb) | Main notebook with experiments, figures, and original verification; some cells depend on the full local dataset |
+| [`results2.json`](results2.json) | Project measurements and uncertainty values from the complete experiments |
+| [`isp_core.py`](isp_core.py) | Reusable Bayer, normalization, and demosaicing functions extracted from my reproduction script |
+| [`test_isp_core.py`](test_isp_core.py) | Three standalone unit tests for the extracted functions |
+| [`reproduce.py`](reproduce.py) | One-command reproduction of a sample burst and RAW/HEIC pair |
+| [`README_TESTS.md`](README_TESTS.md) | Additional instructions for running the independent tests |
+| [`requirements.txt`](requirements.txt) | Python dependencies, including `pytest` |
+| `models/` | CNN checkpoint, FP32 and INT8 ONNX models, YOLO11n model, and selected ISP settings |
+| `repro_data/` | Sample RAW burst, DNG/HEIC pair, and camera calibration data |
 
-The final technical report and decisions/verification statement are submitted as the Canvas PDF, not included as a required file in this repository.
+I keep the final technical report and decisions/verification statement in the PDF submitted through Canvas; the report is not required to run the GitHub sample.
 
 ### Scope and limitations
 
-The included reproduction command confirms that the saved models and calibration files can process a representative real RAW scene and one burst. It **does not regenerate** the three-exposure demosaicing aggregate, eight synthetic-noise trials, full training experiment, full latency distribution, or 13-scene object-detection summary in `results2.json`. The original inputs for those complete experiments are not all included. The displayed demo PSNR compares a burst frame with an average containing that frame, so it is **not** the held-out real RAW PSNR reported in the technical report.
+The reproduction script checks that a representative RAW burst and one RAW/HEIC pair can be processed with the included models and calibration files. It does **not** regenerate the three-exposure demosaicing aggregate, eight synthetic-noise evaluations, complete CNN training experiment, full latency distributions, or 13-scene object-detection results recorded in `results2.json`. The complete input datasets for those experiments are not in the repository.
+
+The demonstration's CNN PSNR uses a 16-frame average that contains the evaluated frame, so it is **not a held-out reference** and must not be confused with the real RAW PSNR reported in my technical report.
+
+My tests verify important algorithm invariants, but passing them does not prove that every image-processing result is correct or that the system generalizes to other cameras and scenes.
 
 ## Problems and lessons learned
 
-A few parts of this project needed extra troubleshooting. My first CNN training runs did not improve much over the noisy input, so I tested the data and changed the RAW scaling. I also found that a CCM from an earlier calibration did not transfer well to every scene. Quantization reduced the model size but hurt both image quality and CPU speed in my tests.
+I encountered several problems during development. My first CNN training runs did not improve much over the noisy input, so I investigated the input scaling and used a factor of 32. I also found that a CCM from an earlier calibration did not transfer well to every scene. INT8 quantization reduced the model size but made both PSNR and CPU latency worse in my tests.
 
-During burst alignment, phase correlation reported some very large shifts that did not match what I saw in the photos. I checked those frames again using a local correlation search. Most were already aligned, while the first frame of the 1/50 s burst needed an 8-pixel horizontal correction. I then averaged the frames using even-pixel shifts to keep the Bayer pattern in place.
+During burst alignment, phase correlation reported some large shifts that did not match the captured scene. I checked the results with a local correlation search; most frames were already aligned, while the first frame in the 1/50 s burst needed an 8-pixel horizontal correction. I then used even-pixel shifts to preserve the BGGR Bayer pattern.
 
-I discuss these issues and the limits of each measurement in the final report.
+After Professor McNames pointed out that my verification was mainly inside the notebook, I moved selected core functions into a separate module and added independently runnable tests. I verified the module using synthetic inputs and then reran the full reproduction script to check that the refactoring had not broken the pipeline.
+
+I discuss the experiments, failure cases, and measurement limitations in more detail in my final report.
 
 ## Related project
 
