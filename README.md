@@ -19,7 +19,7 @@ I used **RawCam** to capture genuine Bayer RAW photos in DNG format. For Capture
 | Capture | Data | Purpose |
 |---|---|---|
 | **1. Static RAW bursts** | Three groups of 16 DNG frames at ISO 160, using shutter speeds of 1/50 s, 1/200 s, and 1/803 s | Measure noise, align and average RAW frames, and evaluate RAW denoising |
-| **2. Fine detail** | `IMG_5580.DNG`, showing textbook spines and small lettering, at ISO 64 and 1/60 s | Visually inspect bilinear and MHC demosaicing on fine details |
+| **2. Fine detail** | Capture showing textbook spines and small lettering, at ISO 64 and 1/60 s | Visually inspect bilinear and MHC demosaicing on fine details |
 | **3. Matched scenes** | 13 RawCam DNG and iPhone HEIC image pairs | Compare ISP rendering and YOLO11n object detection |
 
 *Table 1. Summary of the three capture sets I used in Project 2.*
